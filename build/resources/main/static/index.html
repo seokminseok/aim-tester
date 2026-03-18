@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>VALORANT 스타일 감도 측정 연습</title>
+    <style>
+        /* ===== 글로벌 스타일 (다크 테마) ===== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background-color: #1f2326; /* 짙은 회색 배경 */
+            color: #f5f5f5;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: stretch;
+        }
+
+        #app {
+            width: 100%;
+            max-width: 1200px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+            gap: 12px;
+        }
+
+        /* ===== 상단 설정 영역 ===== */
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .title {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: #ff4655; /* 발로란트 레드 */
+            text-transform: uppercase;
+        }
+
+        .settings {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: flex-end;
+        }
+
+        .session-info {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            min-width: 140px;
+            text-align: right;
+        }
+
+        .timer-score {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e5e7eb;
+        }
+
+        .timer-score span {
+            margin-left: 4px;
+        }
+
+        .progress-bar {
+            width: 140px;
+            height: 6px;
+            border-radius: 999px;
+            border: 1px solid #374151;
+            background: rgba(17, 24, 39, 0.8);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #22d3ee 0%, #ff4655 70%);
+            transition: width 0.1s linear;
+        }
+
+        .mode-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: #9ca3af;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .mode-badge strong {
+            color: #e5e7eb;
+        }
+
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 110px;
+        }
+
+        .field-inline-help {
+            font-size: 10px;
+            color: #6b7280;
+        }
+
+        .field-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #9ca3af;
+        }
+
+        .field-input {
+            background-color: #111827;
+            border-radius: 4px;
+            border: 1px solid #374151;
+            padding: 6px 8px;
+            color: #f9fafb;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .field-input:focus {
+            border-color: #ff4655;
+            box-shadow: 0 0 0 1px rgba(255, 70, 85, 0.6);
+        }
+
+        .primary-button {
+            background-color: #ff4655;
+            color: #f9fafb;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .primary-button:hover {
+            background-color: #ff5c6a;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(255, 70, 85, 0.4);
+        }
+
+        .primary-button:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+
+        /* ===== 메인 레이아웃: 연습 구역 + 사이드바 ===== */
+        .content {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 12px;
+            min-height: 0;
+        }
+
+        .canvas-wrapper {
+            background: radial-gradient(circle at top, #111827 0, #030712 60%);
+            border-radius: 8px;
+            border: 1px solid #374151;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .game-area {
+            position: relative;
+            /* 발로란트 FOV 체감을 위해 연습 구역을 화면에 가깝게 확장 */
+            width: 100%;
+            height: 85vh;
+            max-width: 95vw;
+            border-radius: 8px;
+            border: 1px solid #4b5563;
+            background-color: #020617;
+            overflow: hidden;
+            cursor: crosshair;
+        }
+
+        /* 타겟(빨간 원) - 크기는 JS에서 동적 지정(20~60px) */
+        .target {
+            position: absolute;
+            /* 커서(조준점)보다 아래에 오도록 z-index 부여 */
+            z-index: 100;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: radial-gradient(circle at center, #ff9aa4 0, #ff4655 40%, #7f1d1d 100%);
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5), 0 0 18px rgba(255, 70, 85, 0.8);
+            transform: translate(-50%, -50%) scale(1);
+            transition: transform 0.1s ease-out;
+        }
+
+        .target.spawn-anim {
+            animation: spawnPulse 0.18s ease-out;
+        }
+
+        @keyframes spawnPulse {
+            0% {
+                transform: translate(-50%, -50%) scale(0.3);
+                opacity: 0;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* TTL 만료: 회색으로 변하며 페이드아웃 */
+        .target.target-ttl-expired {
+            background: radial-gradient(circle at center, #6b7280 0, #374151 60%, #1f2937 100%);
+            box-shadow: 0 0 0 2px rgba(156, 163, 175, 0.6);
+            animation: targetFadeOut 0.35s ease-out forwards;
+        }
+
+        @keyframes targetFadeOut {
+            0% {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(0.9);
+                opacity: 0;
+            }
+        }
+
+        /* 명중 시 킬 피드백: 제자리에서 살짝 커졌다가 투명해지는 Pop */
+        .target.target-hit-pop {
+            pointer-events: none;
+            animation: hitPop 0.1s ease-out forwards;
+        }
+
+        @keyframes hitPop {
+            0% {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(1.45);
+                opacity: 0;
+            }
+        }
+
+        .click-flash {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid #22d3ee;
+            pointer-events: none;
+            animation: flashOut 0.25s ease-out forwards;
+        }
+
+        @keyframes flashOut {
+            0% {
+                transform: translate(-50%, -50%) scale(0.2);
+                opacity: 0.9;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(1.8);
+                opacity: 0;
+            }
+        }
+
+        /* ===== 사이드바: 실시간 추천 및 로그 ===== */
+        .sidebar {
+            flex: 1.3;
+            min-width: 260px;
+            max-width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .panel {
+            background-color: #020617;
+            border-radius: 8px;
+            border: 1px solid #374151;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .panel-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #9ca3af;
+        }
+
+        .recommend-message {
+            font-size: 13px;
+            line-height: 1.4;
+            color: #e5e7eb;
+            min-height: 60px;
+        }
+
+        .recommend-meta {
+            font-size: 11px;
+            color: #6b7280;
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 6px;
+            border-radius: 999px;
+            border: 1px solid #4b5563;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #9ca3af;
+        }
+
+        .tag-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 999px;
+            margin-right: 4px;
+            background-color: #22c55e;
+        }
+
+        .stats {
+            font-size: 12px;
+            color: #9ca3af;
+        }
+
+        .stats strong {
+            color: #e5e7eb;
+        }
+
+        .log-list {
+            max-height: 160px;
+            overflow-y: auto;
+            font-size: 11px;
+            color: #9ca3af;
+        }
+
+        .log-item {
+            padding: 3px 0;
+            border-bottom: 1px dotted #1f2937;
+        }
+
+        .log-item:last-child {
+            border-bottom: none;
+        }
+
+        /* ===== 가짜 조준점(Crosshair) ===== */
+        .crosshair {
+            position: absolute;
+            /* 항상 최상단에서 보이도록 */
+            z-index: 9999;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid rgba(249, 250, 251, 0.9);
+            box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.9);
+            /* GPU 가속을 활용하기 위해 translate3d로 위치를 이동합니다. */
+            transform: translate3d(var(--x, 0px), var(--y, 0px), 0) translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        /* 클릭 타이밍(TTK) 플로팅 텍스트 */
+        .ttk-float {
+            position: absolute;
+            z-index: 9998; /* 조준점 바로 아래, 타겟보다 위 */
+            transform: translate(-50%, -50%);
+            font-size: 12px;
+            font-weight: 700;
+            color: #e5e7eb;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+            pointer-events: none;
+            animation: ttkFloatUp 0.45s ease-out forwards;
+        }
+
+        @keyframes ttkFloatUp {
+            0% {
+                transform: translate(-50%, -50%) translateY(2px);
+                opacity: 0.0;
+            }
+            15% {
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) translateY(-18px);
+                opacity: 0;
+            }
+        }
+
+        .crosshair::before,
+        .crosshair::after {
+            content: "";
+            position: absolute;
+            background-color: rgba(249, 250, 251, 0.9);
+        }
+
+        .crosshair::before {
+            /* 수평선 */
+            top: 50%;
+            left: 4px;
+            right: 4px;
+            height: 1px;
+            transform: translateY(-50%);
+        }
+
+        .crosshair::after {
+            /* 수직선 */
+            left: 50%;
+            top: 4px;
+            bottom: 4px;
+            width: 1px;
+            transform: translateX(-50%);
+        }
+
+        /* ===== 결과 오버레이 ===== */
+        .result-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+        }
+
+        .result-card {
+            background-color: #020617;
+            border-radius: 10px;
+            border: 1px solid #4b5563;
+            padding: 20px 22px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 18px 60px rgba(0, 0, 0, 0.7);
+        }
+
+        .result-title {
+            font-size: 16px;
+            margin-bottom: 10px;
+            color: #f9fafb;
+        }
+
+        .result-body {
+            font-size: 13px;
+            color: #e5e7eb;
+            line-height: 1.6;
+        }
+
+        .result-body strong {
+            color: #f97316;
+        }
+
+        .result-highlight {
+            margin-top: 10px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid #f97316;
+            background: rgba(248, 113, 113, 0.06);
+            font-size: 13px;
+            color: #fed7aa;
+        }
+
+        .result-actions {
+            margin-top: 14px;
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        /* ===== PSA 결과 바 차트 ===== */
+        .psa-chart {
+            margin-top: 12px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .psa-row {
+            display: grid;
+            grid-template-columns: 64px 1fr 70px;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .psa-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #9ca3af;
+            letter-spacing: 0.08em;
+        }
+
+        .psa-bar {
+            height: 10px;
+            border-radius: 999px;
+            border: 1px solid #374151;
+            background: rgba(17, 24, 39, 0.8);
+            overflow: hidden;
+        }
+
+        .psa-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #22d3ee 0%, #f97316 60%, #ff4655 100%);
+            transition: width 0.25s ease;
+        }
+
+        .psa-score {
+            font-size: 11px;
+            color: #e5e7eb;
+            text-align: right;
+        }
+
+        .psa-metrics {
+            margin-top: 6px;
+            font-size: 11px;
+            color: #9ca3af;
+            line-height: 1.5;
+        }
+
+        /* ===== 반응형 ===== */
+        @media (max-width: 900px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                max-width: none;
+                flex-direction: row;
+                flex-wrap: wrap;
+            }
+
+            .panel {
+                flex: 1 1 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div id="app">
+    <!-- 상단 설정 / 컨트롤 바 -->
+    <div class="top-bar">
+        <div class="title">Valorant Sens Practice</div>
+        <div class="settings">
+            <div class="field-group">
+                <label class="field-label" for="userName">User Name</label>
+                <input id="userName" class="field-input" type="text" value="seokmin" autocomplete="off">
+            </div>
+            <div class="field-group">
+                <label class="field-label" for="dpi">Mouse DPI</label>
+                <input id="dpi" class="field-input" type="number" placeholder="800" min="1">
+            </div>
+            <div class="field-group">
+                <label class="field-label" for="valSens">In‑Game Sens</label>
+                <input id="valSens" class="field-input" type="number" step="0.01" placeholder="0.4" min="0">
+            </div>
+            <div class="field-group" style="min-width:210px;">
+                <label class="field-label" for="feelScale">
+                    Fine Tuning (web_adjustment)
+                </label>
+                <input id="feelScale" type="range" min="5" max="100" step="0.5" value="35">
+                <div id="feelScaleLabel" class="field-inline-help">
+                    게임과 느낌이 다르다면 이 수치를 조절하세요: 35.0
+                </div>
+            </div>
+            <button id="startBtn" class="primary-button">Start 30s Mode</button>
+            <button id="psaBtn" class="primary-button" style="background:#0ea5e9;">PSA Experiment</button>
+            <div class="session-info">
+                <div class="timer-score">
+                    TIME <span id="timerText">30.0s</span> |
+                    HITS <span id="scoreText">0</span>
+                </div>
+                <div class="recommend-meta" style="margin-top:2px;">
+                    eDPI <span id="edpiText">-</span>
+                </div>
+                <div class="mode-badge">
+                    MODE <strong id="modeText">Normal</strong>
+                    <span id="segmentText" style="color:#6b7280;"></span>
+                </div>
+                <div class="progress-bar" aria-label="30초 진행도">
+                    <div id="progressFill" class="progress-fill"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 메인: 연습 구역 + 추천 패널 -->
+    <div class="content">
+        <!-- 연습 구역 -->
+        <div class="canvas-wrapper">
+            <div id="gameArea" class="game-area">
+                <!-- JS로 타겟이 동적으로 추가됩니다 -->
+            </div>
+        </div>
+
+        <!-- 사이드바 -->
+        <aside class="sidebar">
+            <section class="panel">
+                <div class="panel-title">Realtime Recommendation</div>
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span class="tag">
+                        <span class="tag-dot"></span>
+                        Live
+                    </span>
+                    <span id="recommendStatus" class="recommend-meta">요청 대기 중...</span>
+                </div>
+                <div id="recommendMessage" class="recommend-message">
+                    아직 추천 데이터가 없습니다. 몇 번 클릭해 로그를 쌓아 보세요.
+                </div>
+                <div id="recommendMeta" class="recommend-meta"></div>
+                <div id="finalSensMeta" class="recommend-meta" style="margin-top:6px; color:#f97316; font-size:14px; font-weight:700;">
+                    최종 추천 감도: -
+                </div>
+                <div id="sensCompareMeta" class="recommend-meta" style="margin-top:4px; color:#9ca3af;">
+                    현재 감도 대비 변화: -
+                </div>
+                <div id="convergenceMeta" class="recommend-meta" style="margin-top:4px; color:#22d3ee;">
+                    현재 영점 조절 단계: - 
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-title">Session Stats</div>
+                <div class="stats" id="stats">
+                    Shots: <strong>0</strong><br>
+                    Avg Error(px): <strong>0.0</strong><br>
+                    Avg Response(ms): <strong>0</strong>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-title">Recent Shots</div>
+                <div id="logList" class="log-list"></div>
+            </section>
+        </aside>
+    </div>
+    <!-- 30초 종료 후 결과 오버레이 -->
+    <div id="resultOverlay" class="result-overlay">
+        <div class="result-card">
+            <div class="result-title">30초 정밀 에임 분석 결과</div>
+            <div id="resultBody" class="result-body"></div>
+            <div id="resultHighlight" class="result-highlight"></div>
+            <div class="result-actions">
+                <button id="resultCloseBtn" class="primary-button">다시 도전</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<audio id="clickSound">
+    <source src="" type="audio/mpeg">
+    <!-- 실제 프로젝트에서 효과음 파일 추가 시 src에 경로 지정 -->
+</audio>
+
+<script>
+    // ===== DOM 요소 참조 =====
+    const gameArea = document.getElementById('gameArea');
+    const startBtn = document.getElementById('startBtn');
+    const psaBtn = document.getElementById('psaBtn');
+    const userNameInput = document.getElementById('userName');
+    const dpiInput = document.getElementById('dpi');
+    const valSensInput = document.getElementById('valSens');
+    const feelScaleInput = document.getElementById('feelScale');
+    const feelScaleLabel = document.getElementById('feelScaleLabel');
+    const statsEl = document.getElementById('stats');
+    const logListEl = document.getElementById('logList');
+    const recommendStatusEl = document.getElementById('recommendStatus');
+    const recommendMessageEl = document.getElementById('recommendMessage');
+    const recommendMetaEl = document.getElementById('recommendMeta');
+    const finalSensMetaEl = document.getElementById('finalSensMeta');
+    const sensCompareMetaEl = document.getElementById('sensCompareMeta');
+    const convergenceMetaEl = document.getElementById('convergenceMeta');
+    const clickSoundEl = document.getElementById('clickSound');
+    const timerTextEl = document.getElementById('timerText');
+    const scoreTextEl = document.getElementById('scoreText');
+    const progressFillEl = document.getElementById('progressFill');
+    const edpiTextEl = document.getElementById('edpiText');
+    const modeTextEl = document.getElementById('modeText');
+    const segmentTextEl = document.getElementById('segmentText');
+    const resultOverlayEl = document.getElementById('resultOverlay');
+    const resultBodyEl = document.getElementById('resultBody');
+    const resultHighlightEl = document.getElementById('resultHighlight');
+    const resultCloseBtn = document.getElementById('resultCloseBtn');
+
+    // ===== 상태 =====
+    let currentTarget = null;
+    let currentTargetCenter = { x: 0, y: 0 };
+    let currentTargetRadius = 11;   // 동적 타겟 크기(20~60px)에 따라 변경
+    let spawnTime = 0;
+    let targetTtlTimeoutId = null;  // TTL 만료 시 사용하는 타이머
+
+    let shotCount = 0;
+    let sumError = 0;
+    let sumResponse = 0;
+    let hitCount = 0;
+
+    // 가짜 조준점 상태 (게임 영역 내 상대 좌표)
+    let crosshairPos = { x: 0, y: 0 };
+    let crosshairEl = null;
+    let ignoreNextMouseMove = false; // 포인터 락 직후 1회 스파이크 방지용 플래그
+
+    let gameActive = false;
+    let timerId = null;
+    const TOTAL_TIME_MS = 30000;
+    let remainingMs = TOTAL_TIME_MS;
+
+    let lastRecommendedDelta = 0; // 서버에서 받은 recommendedDelta 저장
+
+    // 발로란트 표준 회전 계수(요구사항)
+    const val_coeff = 0.07;
+    // 2D 평면 체감 동기화를 위한 보정 상수(요구사항)
+    // - 기본값 35.0을 사용하고, 사용자가 슬라이더로 미세 튜닝할 수 있게 합니다.
+    const web_adjustment_default = 35.0;
+
+    // ===== 상단바 입력값을 즉시 반영하는 "현재" 변수들 =====
+    // - 사용자가 DPI/감도를 바꾸는 순간, 아래 값도 즉시 갱신되어 마우스 이동 로직에 바로 반영됩니다.
+    let currentDPI = 800;     // 예: 800
+    let currentSens = 0.4;    // 예: 0.2
+    let currentWebAdjustment = web_adjustment_default; // 2D 체감 보정 상수(슬라이더로 조절)
+
+    // ===== 수렴형 PSA 전역 상태(Global State) =====
+    // - 테스트를 반복할수록 변화폭을 줄여(절반씩) 소수점 단위로 영점을 찾아갑니다.
+    let currentIteration = 1;   // 테스트 반복 횟수
+    let currentStepSize = 0.5;  // 초기 감도 변화 폭(±50%로 시작)
+
+    // ===== PSA(샌드위치) 실험 모드 상태 =====
+    let sessionMode = 'normal'; // 'normal' | 'psa'
+    let sessionStartTime = 0;
+    let psaBaseSens = 0.4;
+    let psaBaseDpi = 800;
+    let psaConverged = false; // 임계값 도달 시 true(영점 고정)
+
+    const psaSegments = [
+        { key: 'base', label: 'Base', startMs: 0, endMs: 10000 },
+        { key: 'high', label: 'High', startMs: 10000, endMs: 20000 },
+        { key: 'low',  label: 'Low',  startMs: 20000, endMs: 30000 }
+    ];
+
+    const psaStats = {
+        // 이상치 제거를 위해 "샷 단위 raw 데이터"를 저장합니다.
+        // - timeToHit >= 1500ms 인 명중 데이터는 효율 점수 계산에서 제외
+        // - errorDistance >= 200px 인 샷은 (헛방/쓰레기 데이터로 보고) 완전 제외
+        base: { shots: [] },
+        high: { shots: [] },
+        low:  { shots: [] }
+    };
+
+    const TARGET_DIAMETER_MIN = 20;
+    const TARGET_DIAMETER_MAX = 60;
+    const TARGET_MARGIN = 10;
+
+    // ===== 유틸: 게임 구역 내 랜덤 타겟 생성 (엣지 잘림 방지 + 동적 크기 + TTL) =====
+    function spawnTarget() {
+        if (targetTtlTimeoutId) {
+            clearTimeout(targetTtlTimeoutId);
+            targetTtlTimeoutId = null;
+        }
+
+        const rect = gameArea.getBoundingClientRect();
+        // 교전 거리 시뮬레이션: 타겟마다 지름 20~60px 랜덤
+        const targetDiameter = TARGET_DIAMETER_MIN + Math.random() * (TARGET_DIAMETER_MAX - TARGET_DIAMETER_MIN);
+        const targetRadius = targetDiameter / 2;
+
+        // 모서리 잘림 방지: 타겟 반지름만큼 여백을 반드시 두고, 원 전체가 항상 화면 안에 오도록 계산
+        const minX = targetRadius;
+        const minY = targetRadius;
+        const rangeX = Math.max(0, rect.width - 2 * targetRadius);
+        const rangeY = Math.max(0, rect.height - 2 * targetRadius);
+        const x = minX + Math.random() * rangeX;
+        const y = minY + Math.random() * rangeY;
+
+        // 이전 타겟 제거
+        if (currentTarget && currentTarget.parentNode) {
+            currentTarget.parentNode.removeChild(currentTarget);
+        }
+
+        const targetEl = document.createElement('div');
+        targetEl.className = 'target spawn-anim';
+        targetEl.style.width = targetDiameter + 'px';
+        targetEl.style.height = targetDiameter + 'px';
+        targetEl.style.left = x + 'px';
+        targetEl.style.top = y + 'px';
+
+        gameArea.appendChild(targetEl);
+
+        currentTarget = targetEl;
+        currentTargetCenter = { x, y };
+        currentTargetRadius = targetRadius;
+        spawnTime = performance.now();
+
+        // 피킹 압박감: TTL 800~1200ms 후 미클릭 시 Miss 처리 후 페이드아웃
+        const ttlMs = 800 + Math.random() * 400;
+        targetTtlTimeoutId = setTimeout(() => {
+            targetTtlTimeoutId = null;
+            if (currentTarget !== targetEl) return;
+            targetEl.classList.remove('spawn-anim');
+            targetEl.classList.add('target-ttl-expired');
+            currentTarget = null;
+            // Miss로 통계 반영 (사격 횟수만 증가, 명중 없음)
+            shotCount++;
+            if (statsEl) {
+                const avgErr = shotCount > 0 ? (sumError / shotCount) : 0;
+                const avgResp = shotCount > 0 ? Math.round(sumResponse / shotCount) : 0;
+                statsEl.innerHTML =
+                    'Shots: <strong>' + shotCount + '</strong><br>' +
+                    'Hits: <strong>' + hitCount + '</strong><br>' +
+                    'Avg Error(px): <strong>' + avgErr.toFixed(1) + '</strong><br>' +
+                    'Avg Response(ms): <strong>' + avgResp + '</strong>';
+            }
+            scoreTextEl.textContent = hitCount;
+            setTimeout(() => {
+                if (targetEl.parentNode) targetEl.parentNode.removeChild(targetEl);
+                if (gameActive) spawnTarget();
+            }, 350);
+        }, ttlMs);
+    }
+
+    // ===== 유틸: 가짜 조준점 생성/업데이트 =====
+    function ensureCrosshair() {
+        if (!crosshairEl) {
+            const el = document.createElement('div');
+            el.className = 'crosshair';
+            gameArea.appendChild(el);
+            crosshairEl = el;
+        }
+        const rect = gameArea.getBoundingClientRect();
+        if (crosshairPos.x === 0 && crosshairPos.y === 0) {
+            // 초기 위치: 게임 구역 중앙
+            crosshairPos.x = rect.width / 2;
+            crosshairPos.y = rect.height / 2;
+        }
+        // translate3d 기반으로 이동 (레이아웃 영향 최소화 → 입력 지연 감소)
+        crosshairEl.style.setProperty('--x', crosshairPos.x + 'px');
+        crosshairEl.style.setProperty('--y', crosshairPos.y + 'px');
+    }
+
+    function moveCrosshairBy(deltaX, deltaY) {
+        const rect = gameArea.getBoundingClientRect();
+        crosshairPos.x += deltaX;
+        crosshairPos.y += deltaY;
+
+        // 게임 영역 밖으로 나가지 않도록 클램핑
+        crosshairPos.x = Math.max(0, Math.min(rect.width, crosshairPos.x));
+        crosshairPos.y = Math.max(0, Math.min(rect.height, crosshairPos.y));
+
+        if (crosshairEl) {
+            crosshairEl.style.setProperty('--x', crosshairPos.x + 'px');
+            crosshairEl.style.setProperty('--y', crosshairPos.y + 'px');
+        }
+    }
+
+    // ===== 유틸: 클릭 플래시 애니메이션 =====
+    function showClickFlash(x, y) {
+        const flash = document.createElement('div');
+        flash.className = 'click-flash';
+        flash.style.left = x + 'px';
+        flash.style.top = y + 'px';
+        gameArea.appendChild(flash);
+
+        setTimeout(() => {
+            if (flash.parentNode) {
+                flash.parentNode.removeChild(flash);
+            }
+        }, 260);
+    }
+
+    // ===== 유틸: 클릭 타이밍(Time-To-Hit) 플로팅 텍스트 =====
+    function showTtkFloatText(x, y, timeToHitMs) {
+        const el = document.createElement('div');
+        el.className = 'ttk-float';
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.textContent = Math.round(timeToHitMs) + 'ms';
+        gameArea.appendChild(el);
+
+        setTimeout(() => {
+            if (el.parentNode) {
+                el.parentNode.removeChild(el);
+            }
+        }, 500);
+    }
+
+    // ===== 유틸: 로컬 세션 통계 업데이트 =====
+    function updateStats(errorDistance, responseTime, isHit) {
+        shotCount++;
+        sumError += errorDistance;
+        sumResponse += responseTime;
+        if (isHit) {
+            hitCount++;
+        }
+
+        const avgErr = shotCount > 0 ? (sumError / shotCount) : 0;
+        const avgResp = shotCount > 0 ? Math.round(sumResponse / shotCount) : 0;
+
+        statsEl.innerHTML =
+            'Shots: <strong>' + shotCount + '</strong><br>' +
+            'Hits: <strong>' + hitCount + '</strong><br>' +
+            'Avg Error(px): <strong>' + avgErr.toFixed(1) + '</strong><br>' +
+            'Avg Response(ms): <strong>' + avgResp + '</strong>';
+
+        scoreTextEl.textContent = hitCount;
+    }
+
+    // ===== 유틸: 로컬 로그에 한 줄 추가 =====
+    function appendLog(errorDistance, responseTime) {
+        const item = document.createElement('div');
+        item.className = 'log-item';
+        item.textContent =
+            'Error: ' + errorDistance.toFixed(1) + 'px, RT: ' + Math.round(responseTime) + 'ms';
+
+        logListEl.insertBefore(item, logListEl.firstChild);
+
+        // 로그가 너무 많아지지 않게 상위 N개만 유지
+        const maxItems = 30;
+        while (logListEl.childElementCount > maxItems) {
+            logListEl.removeChild(logListEl.lastChild);
+        }
+    }
+
+    // ===== 백엔드: 클릭 로그 전송 =====
+    async function sendLogToBackend(payload) {
+        try {
+            const res = await fetch('http://localhost:8080/api/v1/sensitivity/log', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+            return res.ok;
+        } catch (e) {
+            console.error('로그 전송 실패', e);
+            return false;
+        }
+    }
+
+    // ===== 백엔드: 추천 메시지 가져오기 =====
+    function updateFinalSensUI() {
+        const baseSens = parseFloat(valSensInput.value);
+        const dpi = parseInt(dpiInput.value, 10);
+
+        if (isNaN(baseSens)) {
+            finalSensMetaEl.textContent = '최종 추천 감도: - (인게임 감도를 먼저 입력하세요)';
+            return;
+        }
+
+        const finalSens = baseSens + lastRecommendedDelta;
+        const roundedSens = finalSens.toFixed(3);
+        if (!isNaN(dpi)) {
+            finalSensMetaEl.textContent =
+                '최종 추천 감도: ' + roundedSens + '  (DPI ' + dpi + ')';
+        } else {
+            finalSensMetaEl.textContent =
+                '최종 추천 인게임 감도: ' + roundedSens + ' (DPI 미입력)';
+        }
+    }
+
+    // ===== 상단바 입력값(DPI/Sens)을 실제 로직 변수로 즉시 반영 =====
+    function syncCurrentInputs() {
+        const dpi = parseInt(dpiInput.value, 10);
+        const sens = parseFloat(valSensInput.value);
+        const wa = parseFloat(feelScaleInput.value); // 이제 feelScale은 web_adjustment 튜닝 슬라이더로 사용
+
+        // 입력값이 비어있거나 숫자가 아니면 기본값으로 되돌립니다.
+        currentDPI = !isNaN(dpi) ? dpi : 800;
+        currentSens = !isNaN(sens) ? sens : 0.4;
+        currentWebAdjustment = !isNaN(wa) ? wa : web_adjustment_default;
+
+        updateEdpiUI();
+    }
+
+    function resetPsaStats() {
+        psaStats.base = { shots: [] };
+        psaStats.high = { shots: [] };
+        psaStats.low  = { shots: [] };
+    }
+
+    function getCurrentPsaSegment(elapsedMs) {
+        for (const seg of psaSegments) {
+            if (elapsedMs >= seg.startMs && elapsedMs < seg.endMs) {
+                return seg;
+            }
+        }
+        return psaSegments[psaSegments.length - 1];
+    }
+
+    function getEffectiveSensForNow() {
+        if (sessionMode !== 'psa') {
+            return currentSens;
+        }
+        // 영점이 고정(수렴 완료)되면, High/Low 강제 변화를 멈추고 Base 감도로 계속 연습합니다.
+        if (psaConverged) {
+            return psaBaseSens;
+        }
+        const elapsed = performance.now() - sessionStartTime;
+        const seg = getCurrentPsaSegment(elapsed);
+        // 수렴형 PSA 감도 샌드위치
+        // - Base는 psaBaseSens
+        // - High/Low는 currentStepSize에 의해 점진적으로 좁혀짐
+        //   High = Base + (Base * currentStepSize)
+        //   Low  = Base - (Base * currentStepSize)
+        if (seg.key === 'high') {
+            return psaBaseSens + (psaBaseSens * currentStepSize);
+        }
+        if (seg.key === 'low') {
+            return psaBaseSens - (psaBaseSens * currentStepSize);
+        }
+        return psaBaseSens;
+    }
+
+    function updateModeUI() {
+        if (!modeTextEl || !segmentTextEl) return;
+        if (sessionMode === 'psa') {
+            modeTextEl.textContent = 'PSA';
+            const elapsed = performance.now() - sessionStartTime;
+            const seg = getCurrentPsaSegment(elapsed);
+            const eff = getEffectiveSensForNow();
+            segmentTextEl.textContent = `${seg.label} | Sens ${eff.toFixed(3)}`;
+        } else {
+            modeTextEl.textContent = 'Normal';
+            segmentTextEl.textContent = '';
+        }
+    }
+
+    function updateConvergenceUI() {
+        if (!convergenceMetaEl) return;
+        const pct = (currentStepSize * 100).toFixed(2);
+        const userName = (userNameInput && userNameInput.value) ? userNameInput.value.trim() : '님';
+        const name = userName || '님';
+        // 최종 완성 조건: 보폭이 1% 미만이면 영점 확정
+        if (currentStepSize < 0.01) {
+            convergenceMetaEl.innerHTML = `영점 조절 완료! ${name}의 최적 감도는 <strong style="font-size:1.1em;">${psaBaseSens.toFixed(3)}</strong>입니다.`;
+        } else {
+            convergenceMetaEl.textContent = `현재 영점 조절 단계: ${currentIteration}단계 (변화폭: ±${pct}%)`;
+        }
+    }
+
+    // 상단 eDPI 인디케이터 (eDPI = DPI * 인게임 감도)
+    function updateEdpiUI() {
+        if (!edpiTextEl) {
+            return;
+        }
+        const edpi = currentDPI * currentSens;
+        edpiTextEl.textContent = isFinite(edpi) ? edpi.toFixed(1) : '-';
+    }
+
+    async function fetchRecommendation(limit) {
+        const safeLimit = (typeof limit === 'number' && limit > 0) ? limit : 30;
+        recommendStatusEl.textContent = '업데이트 중...';
+
+        try {
+            const res = await fetch('http://localhost:8080/api/v1/sensitivity/recommend?limit=' + safeLimit);
+            if (!res.ok) {
+                throw new Error('HTTP ' + res.status);
+            }
+            const data = await res.json();
+
+            // 백엔드에서 반환하는 DTO 필드 기준:
+            // - averageErrorDistance
+            // - recommendedDelta
+            // - message
+            const msg = data.message || '추천 메시지를 불러오지 못했습니다.';
+            const avgErr = typeof data.averageErrorDistance === 'number'
+                ? data.averageErrorDistance.toFixed(1)
+                : '-';
+            const deltaRaw = typeof data.recommendedDelta === 'number'
+                ? data.recommendedDelta
+                : 0;
+            lastRecommendedDelta = deltaRaw;
+            const delta = deltaRaw.toFixed(2);
+
+            recommendMessageEl.textContent = msg;
+            recommendMetaEl.textContent =
+                'Avg Error: ' + avgErr + 'px, ΔSens: ' + delta;
+            recommendStatusEl.textContent = '최신';
+
+            updateFinalSensUI();
+            return data;
+        } catch (e) {
+            console.error('추천 조회 실패', e);
+            recommendStatusEl.textContent = '에러';
+            return null;
+        }
+    }
+
+    // ===== Pointer Lock 설정 =====
+    function requestPointerLock() {
+        if (gameArea.requestPointerLock) {
+            gameArea.requestPointerLock();
+        }
+    }
+
+    document.addEventListener('pointerlockchange', () => {
+        const locked = document.pointerLockElement === gameArea;
+        if (locked) {
+            // 포인터 락이 막 걸린 직후 첫 movement 값이 튈 수 있어 1회 무시합니다.
+            ignoreNextMouseMove = true;
+        } else {
+            // 포인터 락이 풀려도 별도 처리 없이 조준점은 유지
+        }
+    });
+
+    // 마우스 이동에 따라 가짜 조준점 이동
+    document.addEventListener('mousemove', (event) => {
+        if (document.pointerLockElement !== gameArea || !gameActive) {
+            return;
+        }
+
+        // ===== 마우스 텔레포트(Spike/Jump) 원천 차단 =====
+        // 1) Pointer Lock에서 간헐적으로 비정상적으로 큰 movementX/Y가 들어오는 케이스를 즉시 무시합니다.
+        //    (사람 손으로 1프레임에 나올 수 없는 급격한 델타로 간주)
+        if (Math.abs(event.movementX) > 150 || Math.abs(event.movementY) > 150) {
+            return;
+        }
+
+        // 2) 포인터 락이 "방금 켜진 직후" 첫 이동값은 환경에 따라 튈 수 있어 한 번 무시합니다.
+        if (ignoreNextMouseMove) {
+            ignoreNextMouseMove = false;
+            return;
+        }
+
+        // movementX / movementY 를 이용해 상대 이동량을 얻음
+        const rawDx = event.movementX || 0;
+        const rawDy = event.movementY || 0;
+
+        // 발로란트 1:1 동기화용 정밀 공식 (요구사항)
+        // - currentDPI / currentSens 는 상단바 입력값이 바뀔 때마다 즉시 갱신됩니다.
+        // - val_coeff(0.07)와 web_adjustment(기본 15)는 웹 2D 평면에서 체감을 맞추기 위한 상수입니다.
+        //
+        // deltaX = movementX * currentSens * (currentDPI / 800) * val_coeff * web_adjustment;
+        const dpiRatio = currentDPI / 800;
+        const effectiveSens = getEffectiveSensForNow();
+        const speedFactor = effectiveSens * dpiRatio * val_coeff * currentWebAdjustment;
+
+        const dx = rawDx * speedFactor;
+        const dy = rawDy * speedFactor;
+
+        moveCrosshairBy(dx, dy);
+    });
+
+    // ===== 이벤트: 게임 구역 클릭 처리 =====
+    gameArea.addEventListener('click', async (event) => {
+        // 포인터 락이 걸려있지 않다면 먼저 요청 (좌클릭으로 진입)
+        if (document.pointerLockElement !== gameArea) {
+            requestPointerLock();
+        }
+
+        if (!currentTarget || !gameActive) {
+            return;
+        }
+
+        // 클릭 좌표는 실제 마우스 위치가 아니라, 가짜 조준점 위치를 사용
+        const clickedX = crosshairPos.x;
+        const clickedY = crosshairPos.y;
+
+        // 현재 타겟 중심 좌표 (이미 상대 좌표 기준)
+        const targetX = currentTargetCenter.x;
+        const targetY = currentTargetCenter.y;
+
+        const dx = clickedX - targetX;
+        const dy = clickedY - targetY;
+        const errorDistance = Math.sqrt(dx * dx + dy * dy);
+
+        // 타겟 생성 시점(spawnTime)부터 클릭 순간까지의 시간차를 ms로 계산
+        const now = performance.now();
+        const timeToHit = now - spawnTime;
+
+        // 명중 여부: 가짜 조준점이 타겟 중심으로부터 (동적) 반지름 이내인 경우
+        const isHit = errorDistance <= currentTargetRadius;
+
+        // 클릭 시 이 타겟에 대한 TTL 타이머는 더 이상 필요 없음
+        if (targetTtlTimeoutId) {
+            clearTimeout(targetTtlTimeoutId);
+            targetTtlTimeoutId = null;
+        }
+
+        // 클릭 이펙트
+        showClickFlash(clickedX, clickedY);
+
+        // 타이밍 피드백: 명중 시 타겟 위치에 timeToHit(ms)를 잠깐 표시
+        if (isHit) {
+            showTtkFloatText(targetX, targetY, timeToHit);
+        }
+
+        // 킬 피드백: 명중 시 제자리에서 Pop(커졌다가 투명) 후 제거
+        const targetElToRemove = currentTarget;
+        currentTarget = null;
+
+        if (isHit && targetElToRemove) {
+            targetElToRemove.classList.remove('spawn-anim');
+            targetElToRemove.classList.add('target-hit-pop');
+            setTimeout(() => {
+                if (targetElToRemove.parentNode) targetElToRemove.parentNode.removeChild(targetElToRemove);
+                spawnTarget();
+            }, 100);
+        } else {
+            if (targetElToRemove && targetElToRemove.parentNode) {
+                targetElToRemove.parentNode.removeChild(targetElToRemove);
+            }
+            spawnTarget();
+        }
+
+        // 사운드 (원하면 src 설정 후 play 시도)
+        if (clickSoundEl && clickSoundEl.src) {
+            clickSoundEl.currentTime = 0;
+            clickSoundEl.play().catch(() => {});
+        }
+
+        // 로컬 통계 업데이트
+        updateStats(errorDistance, timeToHit, isHit);
+        appendLog(errorDistance, timeToHit);
+
+        // PSA 모드라면, 현재 구간별 성적(평균 TTK/평균 오차/명중률 계산용)을 별도로 기록합니다.
+        if (sessionMode === 'psa') {
+            const elapsed = performance.now() - sessionStartTime;
+            const seg = getCurrentPsaSegment(elapsed);
+            const bucket = psaStats[seg.key];
+            // 샷 단위로 raw 데이터 저장 (작은 타겟 명중 시 정밀도 가중치용 targetRadius 포함)
+            bucket.shots.push({
+                errorDistance: errorDistance,
+                isHit: isHit,
+                timeToHit: timeToHit,
+                targetRadius: currentTargetRadius
+            });
+        }
+
+        // 서버 전송용 페이로드
+        const payload = {
+            userName: userNameInput.value || 'seokmin',
+            targetX: targetX,
+            targetY: targetY,
+            clickedX: clickedX,
+            clickedY: clickedY,
+            // 백엔드의 responseTime 필드는 "타겟 생성 후 클릭까지 걸린 시간"이므로 timeToHit를 그대로 전송합니다.
+            responseTime: Math.round(timeToHit) // ms 단위
+        };
+
+        // POST /log 완료 직후, 반드시 즉시 GET /recommend?limit=30 으로 화면 갱신
+        await sendLogToBackend(payload);
+        await fetchRecommendation(30);
+    });
+
+    // ===== 세션 시작 버튼 =====
+    function resetSessionState() {
+        shotCount = 0;
+        hitCount = 0;
+        sumError = 0;
+        sumResponse = 0;
+        remainingMs = TOTAL_TIME_MS;
+        gameActive = false;
+        if (timerId) {
+            clearInterval(timerId);
+            timerId = null;
+        }
+        if (targetTtlTimeoutId) {
+            clearTimeout(targetTtlTimeoutId);
+            targetTtlTimeoutId = null;
+        }
+
+        statsEl.innerHTML =
+            'Shots: <strong>0</strong><br>' +
+            'Hits: <strong>0</strong><br>' +
+            'Avg Error(px): <strong>0.0</strong><br>' +
+            'Avg Response(ms): <strong>0</strong>';
+        logListEl.innerHTML = '';
+        // PSA 결과 차트가 이전 결과에 남아있지 않도록 결과창 내용을 초기화합니다.
+        resultBodyEl.innerHTML = '';
+        resultHighlightEl.innerHTML = '';
+        timerTextEl.textContent = (TOTAL_TIME_MS / 1000).toFixed(1) + 's';
+        scoreTextEl.textContent = '0';
+        if (progressFillEl) {
+            progressFillEl.style.width = '0%';
+        }
+    }
+
+    function showResultOverlay() {
+        const avgErr = shotCount > 0 ? (sumError / shotCount) : 0;
+        const avgResp = shotCount > 0 ? Math.round(sumResponse / shotCount) : 0;
+        const hitRate = shotCount > 0 ? (hitCount / shotCount) * 100 : 0;
+
+        const baseSens = parseFloat(valSensInput.value);
+        const dpi = parseInt(dpiInput.value, 10);
+        const finalSens = !isNaN(baseSens) ? baseSens + lastRecommendedDelta : NaN;
+        const edpi = (!isNaN(dpi) && !isNaN(baseSens)) ? (dpi * baseSens) : NaN;
+
+        resultBodyEl.innerHTML =
+            '총 사격 횟수: <strong>' + shotCount + '번</strong> / ' +
+            '명중: <strong>' + hitCount + '번</strong><br>' +
+            '명중률: <strong>' + hitRate.toFixed(1) + '%</strong><br>' +
+            '평균 반응 속도: <strong>' + avgResp + ' ms</strong><br>' +
+            '평균 오차 거리: <strong>' + avgErr.toFixed(1) + ' px</strong>';
+
+        let highlightText;
+        if (!isNaN(finalSens)) {
+            const sensStr = finalSens.toFixed(3);
+            if (!isNaN(dpi)) {
+                highlightText =
+                    'DPI <strong>' + dpi + '</strong> 기준, <strong>최종 추천 감도</strong>는 ' +
+                    '<strong>' + sensStr + '</strong> 입니다.' +
+                    (isNaN(edpi) ? '' : ' (현재 eDPI: <strong>' + edpi.toFixed(1) + '</strong>)');
+            } else {
+                highlightText =
+                    '<strong>최종 추천 감도</strong>는 <strong>' + sensStr +
+                    '</strong> 입니다. (DPI 미입력)';
+            }
+        } else {
+            highlightText =
+                '인게임 감도를 입력하면 보다 정확한 추천 값을 계산할 수 있습니다.';
+        }
+        resultHighlightEl.innerHTML = highlightText;
+
+        resultOverlayEl.style.display = 'flex';
+    }
+
+    function computeEfficiencyScore(avgTTK, avgError, hitRate01) {
+        // Score = (1000 / 평균TTK) * (1 / (평균오차 + 1)) * 명중률
+        // - 평균TTK는 ms 기준(= responseTime)으로 가정
+        // - hitRate01은 0~1
+        if (!isFinite(avgTTK) || avgTTK <= 0 || !isFinite(avgError) || avgError < 0 || !isFinite(hitRate01) || hitRate01 < 0) {
+            return 0;
+        }
+        return (1000 / avgTTK) * (1 / (avgError + 1)) * hitRate01;
+    }
+
+    function renderPsaReport() {
+        // 3구간(Base/High/Low)의 성적을 계산하고, 가장 좋은 구간을 찾습니다.
+        const report = psaSegments.map(seg => {
+            const s = psaStats[seg.key];
+
+            // ===== 이상치 제거(Outlier Filtering) =====
+            // - timeToHit가 1500ms 이상인 "명중 데이터"는 완전 제외
+            // - errorDistance가 200px 이상인 샷은 "단순 헛방"으로 보고 완전 제외
+            const filteredShots = (s.shots || []).filter(sh => sh.errorDistance < 200);
+            const filteredHitsForRate = filteredShots.filter(sh => sh.isHit && sh.timeToHit < 1500);
+
+            // 평균 오차(정밀도): 유효한 샷(오차<200)만 반영
+            const avgError = filteredShots.length > 0
+                ? filteredShots.reduce((acc, sh) => acc + sh.errorDistance, 0) / filteredShots.length
+                : 0;
+
+            // 평균 TTK: 유효한 "명중 데이터"(오차<200 & hit & ttk<1500)만 반영
+            const avgTTK = filteredHitsForRate.length > 0
+                ? filteredHitsForRate.reduce((acc, sh) => acc + sh.timeToHit, 0) / filteredHitsForRate.length
+                : Infinity;
+
+            // 명중률: 유효한 샷(오차<200) 대비 유효 명중(hit & ttk<1500) 비율
+            const hitRate01 = filteredShots.length > 0
+                ? (filteredHitsForRate.length / filteredShots.length)
+                : 0;
+
+            let score = computeEfficiencyScore(avgTTK, avgError, hitRate01);
+
+            // 작은 타겟(멀리 있는 적) 명중 시 정밀도 가중치: 반지름이 작을수록 가중치 상승
+            const minR = 10;
+            const maxR = 30;
+            const avgHitRadius = filteredHitsForRate.length > 0
+                ? filteredHitsForRate.reduce((a, sh) => a + (sh.targetRadius || 15), 0) / filteredHitsForRate.length
+                : 15;
+            const precisionWeight = 1 + (maxR - avgHitRadius) / (maxR - minR);
+            score *= Math.max(1, Math.min(2, precisionWeight));
+
+            return { seg, avgTTK, avgError, hitRate01, score };
+        });
+
+        const maxScore = Math.max(...report.map(r => r.score), 0.000001);
+        const best = report.reduce((a, b) => (b.score > a.score ? b : a), report[0]);
+
+        // “수학적 수렴”: 최고 점수 구간의 감도를 "새로운 기준(Base)"으로 업데이트
+        const recommendedSens = (() => {
+            if (best.seg.key === 'high') return psaBaseSens + (psaBaseSens * currentStepSize);
+            if (best.seg.key === 'low') return psaBaseSens - (psaBaseSens * currentStepSize);
+            return psaBaseSens;
+        })();
+
+        // Base 대비 향상률(%) 계산 (Base score가 0이면 표현 생략)
+        const baseRow = report.find(r => r.seg.key === 'base');
+        let improveText = '';
+        if (baseRow && baseRow.score > 0) {
+            const improvePct = ((best.score / baseRow.score) - 1) * 100;
+            improveText = `${best.seg.label} 구간에서 효율이 ${improvePct.toFixed(1)}% 더 높았습니다.`;
+        } else {
+            improveText = `${best.seg.label} 구간이 가장 높은 효율 점수를 기록했습니다.`;
+        }
+
+        // 결과 카드 하이라이트 교체
+        resultHighlightEl.innerHTML =
+            `${improveText} 감도를 <strong>${recommendedSens.toFixed(3)}</strong>로 ` +
+            (best.seg.key === 'high' ? '높이는' : (best.seg.key === 'low' ? '낮추는' : '유지하는')) +
+            ` 것을 추천합니다.`;
+
+        // 결과 카드 바 차트 HTML 생성
+        const rowsHtml = report.map(r => {
+            const pct = Math.max(2, (r.score / maxScore) * 100);
+            const scoreTxt = r.score.toFixed(3);
+            const ttkTxt = isFinite(r.avgTTK) ? `${Math.round(r.avgTTK)}ms` : '-';
+            const errTxt = `${r.avgError.toFixed(1)}px`;
+            const hitTxt = `${(r.hitRate01 * 100).toFixed(1)}%`;
+            return `
+                <div class="psa-row">
+                    <div class="psa-label">${r.seg.label}</div>
+                    <div>
+                        <div class="psa-bar"><div class="psa-fill" style="width:${pct.toFixed(1)}%"></div></div>
+                        <div class="psa-metrics">TTK: ${ttkTxt} | 오차: ${errTxt} | 명중률: ${hitTxt}</div>
+                    </div>
+                    <div class="psa-score">${scoreTxt}</div>
+                </div>
+            `;
+        }).join('');
+
+        const chartHtml = `
+            <div class="psa-chart" aria-label="PSA 구간별 효율 점수 비교">
+                ${rowsHtml}
+            </div>
+        `;
+
+        // resultBody 아래에 붙이기 위해 기존 내용 뒤에 추가
+        resultBodyEl.innerHTML = resultBodyEl.innerHTML + chartHtml;
+
+        // ===== 테스트 결과 반영(Update Base): 최고 점수 구간 감도를 새 Base로 자동 업데이트 =====
+        psaBaseSens = recommendedSens;
+        currentIteration += 1;
+
+        // ===== 점진적 보폭 축소: 매 판마다 30%씩 범위를 좁혀 세밀하게 검사 =====
+        currentStepSize = currentStepSize * 0.7;
+
+        // ===== 최종 완성 조건: 보폭 1% 미만이면 더 이상 흔들지 않고 영점 확정 =====
+        if (currentStepSize < 0.01) {
+            psaConverged = true;
+            currentStepSize = 0;
+        }
+
+        // 상단 '인게임 감도' 칸을 시스템이 정한 새 Base로 자동 갱신 (시각적 가이드)
+        valSensInput.value = psaBaseSens.toFixed(3);
+        syncCurrentInputs();
+        updateFinalSensUI();
+        updateConvergenceUI();
+
+        // 결과창에 "다음 단계에서는 더 미세한 범위(±X%)에서 검사를 진행합니다" 안내 추가
+        const nextStepPct = (currentStepSize * 100).toFixed(1);
+        const guideEl = document.createElement('div');
+        guideEl.className = 'recommend-meta';
+        guideEl.style.marginTop = '8px';
+        guideEl.style.color = '#9ca3af';
+        if (psaConverged) {
+            const name = (userNameInput && userNameInput.value) ? userNameInput.value.trim() : '님';
+            guideEl.innerHTML = `영점 조절 완료! ${name}의 최적 감도는 <strong style="color:#22d3ee;">${psaBaseSens.toFixed(3)}</strong>입니다.`;
+        } else {
+            guideEl.textContent = `다음 단계에서는 더 미세한 범위(±${nextStepPct}%)에서 검사를 진행합니다.`;
+        }
+        resultBodyEl.appendChild(guideEl);
+    }
+
+    async function endSession() {
+        gameActive = false;
+        if (timerId) {
+            clearInterval(timerId);
+            timerId = null;
+        }
+
+        // 30초 종료 시점에도 추천 API를 한 번 더 호출해서 대시보드를 최신 상태로 맞춥니다.
+        // - PSA 모드에서는 "PSA 결과(수렴)"가 주인공이므로, 서버 델타를 자동 적용하지 않습니다.
+        // - Normal 모드에서는 기존대로 서버 델타를 반영합니다.
+        const data = await fetchRecommendation(30);
+        if (sessionMode !== 'psa') {
+            if (data && typeof data.recommendedDelta === 'number') {
+                const base = parseFloat(valSensInput.value);
+                if (!isNaN(base)) {
+                    const recommendedFinal = base + data.recommendedDelta;
+
+                    // 대시보드에 "현재 감도 대비 추천 감도" 차이를 명확히 표시
+                    if (sensCompareMetaEl) {
+                        sensCompareMetaEl.textContent =
+                            '현재 감도(' + base.toFixed(3) + ') 대비 추천 감도(' + recommendedFinal.toFixed(3) + ')';
+                    }
+
+                    valSensInput.value = recommendedFinal.toFixed(3);
+                    syncCurrentInputs();
+                    updateFinalSensUI();
+                }
+            }
+        }
+        showResultOverlay();
+
+        // PSA 모드라면, 결과 오버레이가 뜬 뒤 PSA 리포트(바 차트 + 수렴 추천)를 추가로 렌더링합니다.
+        if (sessionMode === 'psa') {
+            renderPsaReport();
+        }
+
+        // 입력 잠금 해제
+        dpiInput.disabled = false;
+        valSensInput.disabled = false;
+    }
+
+    function startSession() {
+        resetSessionState();
+        gameActive = true;
+        sessionStartTime = performance.now();
+        spawnTarget();
+        fetchRecommendation(30);
+        updateModeUI();
+
+        const startTime = performance.now();
+        timerId = setInterval(() => {
+            const elapsed = performance.now() - startTime;
+            remainingMs = Math.max(0, TOTAL_TIME_MS - elapsed);
+            timerTextEl.textContent = (remainingMs / 1000).toFixed(1) + 's';
+            if (progressFillEl) {
+                const progress = Math.min(1, elapsed / TOTAL_TIME_MS);
+                progressFillEl.style.width = (progress * 100).toFixed(1) + '%';
+            }
+            updateModeUI();
+
+            if (remainingMs <= 0) {
+                endSession();
+            }
+        }, 100);
+    }
+
+    startBtn.addEventListener('click', () => {
+        resultOverlayEl.style.display = 'none';
+        sessionMode = 'normal';
+        startSession();
+    });
+
+    psaBtn.addEventListener('click', () => {
+        resultOverlayEl.style.display = 'none';
+        sessionMode = 'psa';
+        resetPsaStats();
+
+        syncCurrentInputs();
+        // 최초 1회만 상단 입력값을 Base로 사용하고, 이후에는 이전 판 결과로 갱신된 Base를 사용합니다.
+        if (currentIteration === 1) {
+            psaBaseSens = currentSens;
+        }
+        psaBaseDpi = currentDPI;
+
+        // 시각적 가이드: 매 판 시작 시 상단 '인게임 감도' 칸을 시스템이 정한 새 Base로 자동 갱신
+        valSensInput.value = psaBaseSens.toFixed(3);
+        syncCurrentInputs();
+
+        dpiInput.disabled = true;
+        valSensInput.disabled = true;
+
+        updateConvergenceUI();
+
+        startSession();
+    });
+
+    resultCloseBtn.addEventListener('click', () => {
+        resultOverlayEl.style.display = 'none';
+    });
+
+    dpiInput.addEventListener('input', () => {
+        syncCurrentInputs();
+        updateFinalSensUI();
+    });
+    valSensInput.addEventListener('input', () => {
+        syncCurrentInputs();
+        updateFinalSensUI();
+    });
+
+    feelScaleInput.addEventListener('input', () => {
+        const val = parseFloat(feelScaleInput.value);
+        if (!isNaN(val)) {
+            feelScaleLabel.textContent =
+                '게임과 느낌이 다르다면 이 수치를 조절하세요: ' + val.toFixed(1);
+        }
+        syncCurrentInputs();
+    });
+
+        // 초기에 한 번 타겟 생성
+    window.addEventListener('load', () => {
+        spawnTarget();
+        fetchRecommendation(30);
+        ensureCrosshair();
+        // 초기에도 입력값을 현재 변수로 동기화해서, 즉시 수식이 적용되게 합니다.
+        syncCurrentInputs();
+        updateConvergenceUI();
+    });
+</script>
+</body>
+</html>
+
